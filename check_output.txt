@@ -1,0 +1,66 @@
+=== [1] Theorem 1: Dilute DMFT scaling & no-breaking Wishart check ===
+  Exact C_xi(s,0) kernel terms: I_neg=-s*z + 2, I_pos_s1=-z, I_pos_s2=0, I_pos_s3=z**3/6
+  Short-time formula at s_DMFT=0.6: 1/2 + exp(s^2/2)Phi(-s) = 0.82834
+  Volterra K(s,0) max rel err on [0,4] (N=81): 9.579e-04; semicircle-Bessel exact match < 1e-10
+  Universal DMFT vs GOE(400, Exp(1)) comparison:
+    s_DMFT=0.0 (s_GOE=0.00): DMFT=1.0000, GOE=1.0000, |diff|=0.0000
+    s_DMFT=1.0 (s_GOE=0.71): DMFT=0.7620, GOE=0.7584, |diff|=0.0036
+    s_DMFT=2.0 (s_GOE=1.41): DMFT=0.6633, GOE=0.6542, |diff|=0.0091
+    s_DMFT=3.0 (s_GOE=2.12): DMFT=0.6079, GOE=0.6031, |diff|=0.0048
+    s_DMFT=4.0 (s_GOE=2.83): DMFT=0.5715, GOE=0.5714, |diff|=0.0001
+    s_DMFT=5.0 (s_GOE=3.54): DMFT=0.5454, GOE=0.5463, |diff|=0.0008
+    s_DMFT=6.0 (s_GOE=4.24): DMFT=0.5252, GOE=0.5289, |diff|=0.0037
+
+=== [2] Theorem 1c: Bartlett-Wishart & full large-d RLG diagnostics ===
+  Bartlett-Wishart (h0<0) phi=0.00010: c_inf/phi = 0.4360 +/- 0.0050
+  Bartlett-Wishart (h0<0) phi=0.01000: c_inf/phi = 0.4337 +/- 0.0060
+  Bartlett-Wishart (h0<0) phi=0.10000: c_inf/phi = 0.4373 +/- 0.0065
+  Bartlett-Wishart (h0<0) phi=0.40000: c_inf/phi = 0.4379 +/- 0.0064
+  Bartlett-Wishart (h0<0) phi=1.00000: c_inf/phi = 0.4602 +/- 0.0063
+  Full RLG phi=0.15 (d=160, H=3.8, msh=1.94): c/phi=0.4542+/-0.0458, c_new/phi=0.1417, e=6.01e-32
+  Full RLG phi=0.30 (d=140, H=4.2, msh=3.25): c/phi=0.5190+/-0.0401, c_new/phi=0.2286, e=3.43e-24
+  Full RLG phi=0.60 (d=110, H=4.6, msh=3.83): c/phi=0.4545+/-0.0275, c_new/phi=0.2557, e=3.78e-16
+  Full RLG phi=1.00 (d= 90, H=5.1, msh=4.84): c/phi=0.4500+/-0.0117, c_new/phi=0.3069, e=4.14e-09
+
+=== [3] Theorem 2: PF structure, non-universality, and certified gamma_inf(e_0) < 1/2 ===
+  Paired GOE(250) exp(1)       : g=0.4413+/-0.0076, lam=1.3520, frac(v_max>0)=0.9989, ||x-v||=5.15e-03
+  Paired GOE(250) ones         : g=0.4848+/-0.0056, lam=1.3979, frac(v_max>0)=1.0000, ||x-v||=7.26e-06
+  Paired GOE(250) lognorm(1000): g=0.3215+/-0.0057, lam=1.1475, frac(v_max>0)=1.0000, ||x-v||=6.91e-05
+  Paired GOE(250) e_0          : g=0.3215+/-0.0061, lam=1.1458, frac(v_max>0)=1.0000, ||x-v||=7.05e-05
+  Terminal-set match lognorm(1000) vs e_0: exact=0.6250, coord-agreement=0.98850
+  Polar integral formulas for E_1(s_0) and drop(s_0) verified against 2D/1D quadrature (< 1e-8)
+  Cauchy interlacing ||W_S||=1.5806 <= ||W||=1.9618; Cov(Ab|b) par/base=1.972 (2), orth/base=0.982 (1)
+  CERTIFIED (flint.arb 256-bit, s0=1e-5, alpha=2, L=2.01, eta=1e-18):
+    coeff_M <= 0.00008041, M <= 1.419542, x0_min >= 0.99997989
+    drop >= 0.0000005626, eps <= 0.00000000013590, d in [0.0000004523, 0.0000004524]
+    gamma_inf(e_0) <= 0.4999997081 < 0.5  (certified margin >= 0.0000002919)
+
+=== [4] Theorem 3: Memory-less RS No-Go & Certified Monasson RS Analysis ===
+  Symbolic No-Go: kappa-MR0=0, quad_res(kap-chih)=(2*chi + 1)/(4*chi**2), quad_res(MR0)=phi/(2*(2*chi + 1))
+  Smoothed harmonic eps=0.10: kappa=0.61663460, M_R(0)=0.61663460, diff=+1.68e-10 (vs chi_hat=0.2500)
+  Smoothed harmonic eps=0.01: kappa=0.85613733, M_R(0)=0.85613733, diff=+1.68e-10 (vs chi_hat=0.2500)
+  Hertzian alpha=2.5:          kappa=1.26296388, M_R(0)=1.26296388, diff=+3.11e-15 (vs chi_hat=0.2500)
+  Perceptron sig=-0.5: nu-MR0-chi_hat=+0.00e+00, 1+nu-2MR0=-0.4830
+  Perceptron sig=+0.0: nu-MR0-chi_hat=-2.22e-16, 1+nu-2MR0=+0.0000
+  Perceptron sig=+0.5: nu-MR0-chi_hat=+0.00e+00, 1+nu-2MR0=+0.7649
+  Perceptron sig=+1.0: nu-MR0-chi_hat=+0.00e+00, 1+nu-2MR0=+1.7461
+  CERTIFIED Monasson RS (flint.arb 256-bit, outward 12-dp brackets):
+    x_star       in [0.604867542154, 0.604867542155]
+    phi_th_mb    in [6.258122065347, 6.258122065348]
+    phi_th_rlg   in [3.129061032673, 3.129061032674]
+    gpp_star     in [-0.086287546327, -0.086287546326]
+    A_th_mb      in [0.007722220975, 0.007722220976]
+    A_th_rlg     in [0.030888883903, 0.030888883904]
+    x_turn       in [0.216253015412, 0.216253015413]
+    phi_turn_mb  in [9.862998095186, 9.862998095187]
+    phi_turn_rlg in [4.931499047593, 4.931499047594]
+    e_turn       in [0.014189083499, 0.014189083500]
+    inv_y_turn   in [0.065423693589, 0.065423693590]
+  Quadratic onset check at x=0.6055: e/dphi^2=0.00772063 vs A_th=0.00772222
+  Asymptotics: fold e/phi=0.12425 (1/8), marg+ e/phi=0.49751 (1/2), marg- e*phi^4=2.07028 (2.06410)
+
+=== [5] Negative controls (ValueError, active under python -O) ===
+  NC1 PASS (rejected): Refuted universal gamma_inf = 1/2: e_0 satisfies gamma_inf <= 0.4999997081
+  NC2 PASS (rejected): Rejected finite-chi RS fixed point: kappa-MR0=0 != chi_hat=1/4
+  NC3 PASS (rejected): Rejected bootstrap at s0=0.5: coeff_M >= 1
+SUMMARY_JSON: {"certified_library": "flint.arb", "claim": "partial result", "negative_controls": 3, "precision_dps": 80, "problem": "PC-4465", "resolves_full_problem": false, "status": "PASS", "theorem1_dmft_gamma_s6": 0.52516, "theorem1_dmft_goe_max_diff": 0.00908, "theorem1_rlg_phi1": 0.45, "theorem1_wishart_phi1e4": 0.43604, "theorem2_certified_e0_margin_lb": "0.0000002919", "theorem2_certified_e0_ub": "0.4999997081", "theorem2_goe_m250_e0": 0.3215, "theorem2_goe_m250_exp1": 0.44125, "theorem2_goe_m250_ones": 0.48475, "theorem3_monasson_rs": {"A_th_mb": ["0.007722220975", "0.007722220976"], "A_th_rlg": ["0.030888883903", "0.030888883904"], "e_turn": ["0.014189083499", "0.014189083500"], "gpp_star": ["-0.086287546327", "-0.086287546326"], "inv_y_turn": ["0.065423693589", "0.065423693590"], "phi_th_mb": ["6.258122065347", "6.258122065348"], "phi_th_rlg": ["3.129061032673", "3.129061032674"], "phi_turn_mb": ["9.862998095186", "9.862998095187"], "phi_turn_rlg": ["4.931499047593", "4.931499047594"], "x_star": ["0.604867542154", "0.604867542155"], "x_turn": ["0.216253015412", "0.216253015413"]}}

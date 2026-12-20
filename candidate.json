@@ -1,0 +1,59 @@
+{
+  "problem": "PC-4465",
+  "problem_id": "PC-004465",
+  "title": "Mesoscopic dilute DMFT scaling, absorbing GOE reduction with certified non-universality bound, memory-less RS no-go theorem, and certified Monasson RS benchmark for infinite-dimensional soft spheres",
+  "claim": "partial result",
+  "resolves_full_problem": false,
+  "prior_issues_checked": [
+    {
+      "issue": 3832,
+      "problem": "PC-4466",
+      "relation": "Disjoint companion problem: addresses existence of terminal DMFT energy decay rate r_*, finite relaxation for 0 < phi_hat < 4, O(1/t) decay at phi_hat = 4, and divergence at continuous jamming."
+    }
+  ],
+  "sources_opened": [
+    "https://arxiv.org/abs/2201.01161",
+    "https://doi.org/10.1088/1751-8121/ac7f06",
+    "https://arxiv.org/abs/2304.11100",
+    "https://doi.org/10.1103/physreve.108.054102",
+    "https://arxiv.org/abs/2410.05784",
+    "https://doi.org/10.1073/pnas.2422096122",
+    "https://arxiv.org/abs/1406.4775",
+    "https://doi.org/10.1109/TIT.2015.2457942",
+    "https://doi.org/10.1017/9781108120494"
+  ],
+  "theorems_proved": [
+    "Theorem 1: Non-commutativity of phi_hat -> 0^+ and t -> inf in arXiv:2201.01161v3 Sec. 2.4; closed parameter-free mesoscopic DMFT scaling system (gamma(s), K_tilde(s,s'), C_xi(s,s')) on s = sqrt(phi_MB)*t with analytical elimination of h_0, short-time expansion, exact no-breaking Wishart closed form, and two-time Sheppard bound; rigorous fixed-m, phi = m/d -> 0^+, fixed-S reduction of the large-d RLG to the absorbing hollow-Wigner/GOE linear ODE.",
+    "Theorem 2: Finite-m stabilization to a non-empty active set A_inf with strictly positive top eigenvector (a.e. W, x(0)) bounded by symmetric non-negative PCA edge sqrt(2); exact LogNormal(0, sigma^2) -> e_0 limit at fixed m; and 256-bit flint.arb-certified Duhamel-Minkowski bootstrap upper bound |A_inf(e_0)|/m <= 0.4999997081 < 1/2 (margin >= 0.0000002919) for all sufficiently large m with probability 1 - o_m(1).",
+    "Theorem 3: Exact one-time DMFT identities and bounds; exact integration-by-parts No-Go Theorem ruling out all finite-chi positive-energy T=0 memory-less RS fixed points (for all convex repulsive v' in W^{1,1}_loc vanishing on [0, inf) with v'' not a.e. zero, covering both the finite kappa_inf = M_R(s=0) contradiction when E_Z[e^{-Z}] < inf and int e^{h+2chi v'} v''^2 dh < inf e.g. power-law alpha > 3/2 and the kappa_inf = M_R(s=0) = +inf divergence otherwise e.g. alpha in (1, 3/2] or E_Z[e^{-Z}] = +inf, for all phi_hat > 0 and arbitrary noise Z independent of h_0, contrasting directly with the perceptron closure) and all chi=inf, c_inf > 1 states; plus closed-form parametrization, exact quadratic onset, branch asymptotics, and 256-bit flint.arb-certified outward brackets for the T=0 Monasson RS threshold (recalling ~6.26 from prior work) and marginal turning point."
+  ],
+  "certified_values": {
+    "e0_survival_ub": "0.4999997081",
+    "e0_survival_margin_lb": "0.0000002919",
+    "e0_bootstrap_coeff_M_ub": "0.00008041",
+    "e0_bootstrap_M_ub": "1.419542",
+    "e0_x0_min_lb": "0.99997989",
+    "monasson_rs_x_star": "[0.604867542154, 0.604867542155]",
+    "monasson_rs_phi_th_mb": "[6.258122065347, 6.258122065348]",
+    "monasson_rs_phi_th_rlg": "[3.129061032673, 3.129061032674]",
+    "monasson_rs_gpp_star": "[-0.086287546327, -0.086287546326]",
+    "monasson_rs_A_th_mb": "[0.007722220975, 0.007722220976]",
+    "monasson_rs_A_th_rlg": "[0.030888883903, 0.030888883904]",
+    "monasson_rs_x_turn": "[0.216253015412, 0.216253015413]",
+    "monasson_rs_phi_turn_mb": "[9.862998095186, 9.862998095187]",
+    "monasson_rs_phi_turn_rlg": "[4.931499047593, 4.931499047594]",
+    "monasson_rs_e_turn": "[0.014189083499, 0.014189083500]",
+    "monasson_rs_inv_y_turn": "[0.065423693589, 0.065423693590]"
+  },
+  "still_open": [
+    "Analytical derivation of e_inf(phi_hat) on the positive-energy jammed branch directly from the DMFT equations.",
+    "Exact analytical location of the jamming threshold phi_J.",
+    "Unconditional proof that gamma_inf(Exp(1)) < 1/2 (and whether gamma_inf(Exp(1)) > 0) and exact value of gamma_inf(Exp(1)).",
+    "Systematic O(phi_hat^{1/2}) and higher-order expansion of c_inf(phi_hat) beyond the dilute limit, and rigorous justification of exchanging phi -> 0^+ with d -> inf and s -> inf."
+  ],
+  "verification": {
+    "command": "sh verify.sh",
+    "exit_code": 0,
+    "output_file": "check_output.txt"
+  }
+}
