@@ -21,8 +21,13 @@
   Full RLG phi=0.30 (d=140, H=4.2, msh=3.25): c/phi=0.5190+/-0.0401, c_new/phi=0.2286, e=3.43e-24
   Full RLG phi=0.60 (d=110, H=4.6, msh=3.83): c/phi=0.4545+/-0.0275, c_new/phi=0.2557, e=3.78e-16
   Full RLG phi=1.00 (d= 90, H=5.1, msh=4.84): c/phi=0.4500+/-0.0117, c_new/phi=0.3069, e=4.14e-09
+  Eq. (16) check (m=4, brk=0, tau_lim=0.12413):
+    phi=1e-2: tau=0.12007, max|x_pos-x_lim|=4.916e-02, Eq(16)_res=4.61e-15, omitted_inact_err=6.120e-01
+    phi=1e-4: tau=0.12331, max|x_pos-x_lim|=7.425e-03, Eq(16)_res=2.53e-14, omitted_inact_err=3.213e+01
+    Signed x_tilde(tau+0.14)=-2.025e+04 vs -c*sqrt(phi)*exp(0.14/sqrt(phi))=-2.001e+04; max |y|/bnd=0.0544, |R|/bnd=0.0068
 
 === [3] Theorem 2: PF structure, non-universality, and certified gamma_inf(e_0) < 1/2 ===
+  m=2 spike convention check (2000 GOE(2) draws, exact spectral): literal=0.5000 (1/2), inward=0.7492 (3/4), pos-LogNormal=0.7492 (3/4)
   Paired GOE(250) exp(1)       : g=0.4413+/-0.0076, lam=1.3520, frac(v_max>0)=0.9989, ||x-v||=5.15e-03
   Paired GOE(250) ones         : g=0.4848+/-0.0056, lam=1.3979, frac(v_max>0)=1.0000, ||x-v||=7.26e-06
   Paired GOE(250) lognorm(1000): g=0.3215+/-0.0057, lam=1.1475, frac(v_max>0)=1.0000, ||x-v||=6.91e-05
@@ -37,6 +42,7 @@
 
 === [4] Theorem 3: Memory-less RS No-Go & Certified Monasson RS Analysis ===
   Symbolic No-Go: kappa-MR0=0, quad_res(kap-chih)=(2*chi + 1)/(4*chi**2), quad_res(MR0)=phi/(2*(2*chi + 1))
+  Thm 3(b)(1) counterexample (chi=1/2, Delta=2, Z=2-Exp(1/2)): E[e^-Z]=oo, kappa/phi=-0.0045789097 (-e^-4/4), M_R(0)/phi partial [H=20->1490.47, H=40->3.28e+07] -> +oo
   Smoothed harmonic eps=0.10: kappa=0.61663460, M_R(0)=0.61663460, diff=+1.68e-10 (vs chi_hat=0.2500)
   Smoothed harmonic eps=0.01: kappa=0.85613733, M_R(0)=0.85613733, diff=+1.68e-10 (vs chi_hat=0.2500)
   Hertzian alpha=2.5:          kappa=1.26296388, M_R(0)=1.26296388, diff=+3.11e-15 (vs chi_hat=0.2500)
@@ -60,7 +66,8 @@
   Asymptotics: fold e/phi=0.12425 (1/8), marg+ e/phi=0.49751 (1/2), marg- e*phi^4=2.07028 (2.06410)
 
 === [5] Negative controls (ValueError, active under python -O) ===
-  NC1 PASS (rejected): Refuted universal gamma_inf = 1/2: e_0 satisfies gamma_inf <= 0.4999997081
+  NC1 PASS (rejected): Refuted gamma_inf(e_0) = 1/2 (inward-derivative spike): e_0 satisfies gamma_inf <= 0.4999997081
   NC2 PASS (rejected): Rejected finite-chi RS fixed point: kappa-MR0=0 != chi_hat=1/4
   NC3 PASS (rejected): Rejected bootstrap at s0=0.5: coeff_M >= 1
-SUMMARY_JSON: {"certified_library": "flint.arb", "claim": "partial result", "negative_controls": 3, "precision_dps": 80, "problem": "PC-4465", "resolves_full_problem": false, "status": "PASS", "theorem1_dmft_gamma_s6": 0.52516, "theorem1_dmft_goe_max_diff": 0.00908, "theorem1_rlg_phi1": 0.45, "theorem1_wishart_phi1e4": 0.43604, "theorem2_certified_e0_margin_lb": "0.0000002919", "theorem2_certified_e0_ub": "0.4999997081", "theorem2_goe_m250_e0": 0.3215, "theorem2_goe_m250_exp1": 0.44125, "theorem2_goe_m250_ones": 0.48475, "theorem3_monasson_rs": {"A_th_mb": ["0.007722220975", "0.007722220976"], "A_th_rlg": ["0.030888883903", "0.030888883904"], "e_turn": ["0.014189083499", "0.014189083500"], "gpp_star": ["-0.086287546327", "-0.086287546326"], "inv_y_turn": ["0.065423693589", "0.065423693590"], "phi_th_mb": ["6.258122065347", "6.258122065348"], "phi_th_rlg": ["3.129061032673", "3.129061032674"], "phi_turn_mb": ["9.862998095186", "9.862998095187"], "phi_turn_rlg": ["4.931499047593", "4.931499047594"], "x_star": ["0.604867542154", "0.604867542155"], "x_turn": ["0.216253015412", "0.216253015413"]}}
+  NC4 PASS (rejected): Rejected kappa=+oo claim under E[e^-Z]=oo: exact kappa/phi=-0.00457891 while M_R(0)=+oo
+SUMMARY_JSON: {"certified_library": "flint.arb", "claim": "partial result", "negative_controls": 4, "precision_dps": 80, "problem": "PC-4465", "resolves_full_problem": false, "status": "PASS", "theorem1_dmft_gamma_s6": 0.52516, "theorem1_dmft_goe_max_diff": 0.00908, "theorem1_rlg_phi1": 0.45, "theorem1_wishart_phi1e4": 0.43604, "theorem2_certified_e0_margin_lb": "0.0000002919", "theorem2_certified_e0_ub": "0.4999997081", "theorem2_goe_m250_e0": 0.3215, "theorem2_goe_m250_exp1": 0.44125, "theorem2_goe_m250_ones": 0.48475, "theorem3_monasson_rs": {"A_th_mb": ["0.007722220975", "0.007722220976"], "A_th_rlg": ["0.030888883903", "0.030888883904"], "e_turn": ["0.014189083499", "0.014189083500"], "gpp_star": ["-0.086287546327", "-0.086287546326"], "inv_y_turn": ["0.065423693589", "0.065423693590"], "phi_th_mb": ["6.258122065347", "6.258122065348"], "phi_th_rlg": ["3.129061032673", "3.129061032674"], "phi_turn_mb": ["9.862998095186", "9.862998095187"], "phi_turn_rlg": ["4.931499047593", "4.931499047594"], "x_star": ["0.604867542154", "0.604867542155"], "x_turn": ["0.216253015412", "0.216253015413"]}}

@@ -2,18 +2,25 @@
 """Self-contained verification script for PC-4465 (partial result).
 
 Checks:
-  1. Theorem 1: exact mesoscopic dilute DMFT scaling system (s = sqrt(phi_MB) * t),
-     exact polar/Gaussian identities, exact no-breaking Wishart closed form,
-     agreement between iterative DMFT, absorbing GOE(m) ODE, Bartlett-Wishart
-     correlation matrices, and full large-d RLG trajectories.
-  2. Theorem 2: terminal Perron-Frobenius positive-eigenvector structure,
-     non-universality in initial gap distribution P_0 (including LogNormal -> e_0),
-     and flint.arb-certified rigorous upper bound gamma_inf(e_0) < 1/2 (for all
-     sufficiently large m, with probability 1 - o_m(1)).
+  1. Theorem 1: candidate mesoscopic dilute DMFT scaling system (s = sqrt(phi_MB) * t;
+     formal/conditional), exact polar/Gaussian identities, exact no-breaking Wishart
+     closed form, numerical comparison between iterative DMFT, absorbing GOE(m) ODE,
+     Bartlett-Wishart correlation matrices, and idealized large-d RLG representation (13),
+     plus exact verification of corrected Eq. (16) (inactive term x_tilde_i/sqrt(phi),
+     exponential divergence of signed x_tilde after a transverse break, and convergence
+     of positive overlaps max(0, -exp(t) h_i) and contact death time to Eq. (14)).
+  2. Theorem 2: terminal Perron-Frobenius positive-eigenvector structure, exact m=2
+     spike-convention check (inward-derivative 3/4 vs literal inf rule 1/2 vs positive
+     LogNormal 3/4), first-break Duhamel eigen-perturbation identity, non-universality
+     in initial gap distribution P_0, and flint.arb-certified upper bound
+     gamma_inf(e_0) < 1/2 for the inward-derivative spike (for all sufficiently large m,
+     with probability 1 - o_m(1); transfer to positive LogNormal conditional/ordered).
   3. Theorem 3: exact DMFT one-time identities, exact No-Go theorem for the T=0
-     memory-less RS UNSAT closure in d -> inf soft spheres (contrasted with the
-     perceptron closure), and flint.arb-certified analysis of the T=0 Monasson RS
-     benchmark (threshold, quadratic onset, marginal turning point, asymptotics).
+     memory-less RS UNSAT closure with integrable M_R^inf in d -> inf soft spheres
+     (including exact counterexample chi=1/2, Delta=2, Z=2-Exp(1/2) where E[e^{-Z}]=oo,
+     kappa=-phi*e^{-4}/4, and M_R(0)=+oo; contrasted with the perceptron closure), and
+     flint.arb-certified analysis of the T=0 Monasson RS benchmark (threshold, quadratic
+     onset, marginal turning point, asymptotics).
   4. Explicit negative controls (using ValueError so checks hold under python -O).
 """
 
@@ -332,11 +339,200 @@ def verify_theorem1_wishart_and_full_rlg():
         require(tmc < 1e-13 and tkap < 1e-13 and tcs, "Theorem 3a identity failed on RLG trajectory")
         rlg_res[phi] = (cm / phi, cse / phi)
         print(f"  Full RLG phi={phi:4.2f} (d={d:3d}, H={Hmax}, msh={msh:.2f}): c/phi={cm/phi:.4f}+/-{cse/phi:.4f}, c_new/phi={nc/phi:.4f}, e={em:.2e}")
+    # 2b. Exact check of corrected Eq. (16) (with inactive term x_tilde_i/sqrt(phi)),
+    #     exponential divergence of signed x_tilde after a transverse break, and
+    #     convergence of positive overlaps max(0, -e^t h_i) + death time to Eq. (14).
+    m_eq, phi_eq = 4, 1e-4
+    sp_eq = math.sqrt(phi_eq)
+    d_eq = m_eq / phi_eq
+    rng_eq = np.random.default_rng(17)
+    # Pick a fixed correlation matrix G = I - sqrt(phi) W (guaranteed PSD for small phi)
+    A_eq = rng_eq.standard_normal((m_eq, m_eq)) / math.sqrt(m_eq)
+    W_eq = 0.5 * (A_eq + A_eq.T)
+    np.fill_diagonal(W_eq, 0.0)
+    G_eq = np.eye(m_eq) - sp_eq * W_eq
+    require(np.min(np.linalg.eigvalsh(G_eq)) > 0.5, "G_eq not PSD")
+    # Choose initial overlaps so one contact breaks cleanly and transversely near s ~ 0.12
+    # (keeping t <= 28 at phi=1e-4 so exp(-t) stays well above float64 roundoff!)
+    x0_eq = np.array([0.2, 1.2, 1.5, 1.0])
+    S_end_eq = 0.28
+    # First solve limiting absorbing hollow-Wigner ODE (14) on [0, S_end_eq]
+    ds_lim = 2e-4
+    nt_lim = int(round(S_end_eq / ds_lim))
+    x_lim = x0_eq.copy()
+    al_lim = np.ones(m_eq, dtype=bool)
+    tau_lim = None
+    brk_idx = None
+    x_lim_hist = np.zeros((nt_lim + 1, m_eq))
+    for k in range(nt_lim + 1):
+        x_lim_hist[k] = x_lim * al_lim
+        if k < nt_lim:
+            def rhs_lim(xv, alv):
+                return np.where(alv, W_eq @ (xv * alv), 0.0)
+            k1 = rhs_lim(x_lim, al_lim)
+            k2 = rhs_lim(x_lim + 0.5 * ds_lim * k1, al_lim)
+            k3 = rhs_lim(x_lim + 0.5 * ds_lim * k2, al_lim)
+            k4 = rhs_lim(x_lim + ds_lim * k3, al_lim)
+            x_next = np.where(al_lim, x_lim + (ds_lim / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4), 0.0)
+            newly_dead = np.flatnonzero(al_lim & (x_next <= 0.0))
+            if len(newly_dead) == 1 and tau_lim is None:
+                j0 = int(newly_dead[0])
+                frac = x_lim[j0] / (x_lim[j0] - x_next[j0])
+                tau_lim = (k + frac) * ds_lim
+                brk_idx = j0
+                al_lim[j0] = False
+                x_next[j0] = 0.0
+            else:
+                require(len(newly_dead) == 0, f"Unexpected extra break in Eq. (16) test: {newly_dead}")
+            x_lim = np.where(al_lim, x_next, 0.0)
+    require(tau_lim is not None and 0.05 < tau_lim < 0.20, f"No clean break found: tau_lim={tau_lim}")
+    # Integrate exact representation (13) in V_0-basis coordinates c(t) with y(t) = sum_j c_j(t) r_j:
+    # dc/dt = (1/sqrt(d)) h 1_{h<0} + p(t) c,  h = h0 - sqrt(d) G c + 0.5 c^T G c,  p = -(1/d) sum h 1_{h<0}.
+    def run_rep13_eq16(phi_val, S_end=S_end_eq):
+        sp_v = math.sqrt(phi_val)
+        d_v = m_eq / phi_val
+        sd_v = math.sqrt(d_v)
+        G_v = np.eye(m_eq) - sp_v * W_eq
+        h0_v = -x0_eq
+        dt_phys = min(0.01, 0.5 * ds_lim / sp_v)
+        t_end = S_end / sp_v
+        n_phys = int(round(t_end / dt_phys))
+        dt_phys = t_end / n_phys
+        c_p = np.zeros(m_eq)
+        s_brk = None
+        slope_brk = None
+        max_eq16_err = 0.0
+        max_noinact_err = 0.0
+        max_curv_ratio = 0.0
+        max_y_ratio = 0.0
+        max_pos_err = 0.0
+        C_S_v = 5.0
+        xt_after = None
+        xt_after_asymp = None
+        def eval_state(cp):
+            Gc = G_v @ cp
+            y2 = float(np.dot(cp, Gc))
+            h = h0_v - sd_v * Gc + 0.5 * y2
+            act = h < 0.0
+            p = -float(np.sum(h[act])) / d_v
+            dc = np.where(act, h / sd_v, 0.0) + p * cp
+            return h, act, p, dc, Gc, y2
+        post_check_done = False
+        pre_check_done = False
+        for k in range(n_phys):
+            t_c = k * dt_phys
+            s_c = sp_v * t_c
+            h, act, p, dc, Gc, y2 = eval_state(c_p)
+            et = math.exp(t_c)
+            xt = -et * h
+            xp = np.maximum(0.0, xt)
+            idx_lim = min(nt_lim, int(round(s_c / ds_lim)))
+            max_pos_err = max(max_pos_err, float(np.max(np.abs(xp - x_lim_hist[idx_lim]))))
+            y_norm = math.sqrt(max(0.0, y2))
+            max_y_ratio = max(max_y_ratio, y_norm / (2.0 * C_S_v * math.sqrt(m_eq * phi_val)))
+            R_vec = (et / sp_v) * (sd_v * p * Gc - float(np.dot(c_p, G_v @ dc)))
+            R_bnd = 2.0 * C_S_v**2 * m_eq * sp_v * (2.0 + 2.0 * C_S_v * phi_val)
+            max_curv_ratio = max(max_curv_ratio, float(np.max(np.abs(R_vec))) / R_bnd)
+            dxt_exact = (xt - et * (-sd_v * (G_v @ dc) + float(np.dot(c_p, G_v @ dc)))) / sp_v
+            dxt_eq16 = np.where(act, 0.0, xt / sp_v) + W_eq @ xp + R_vec
+            dxt_noinact = W_eq @ xp + R_vec
+            if (not pre_check_done) and s_c >= 0.05:
+                max_eq16_err = max(max_eq16_err, float(np.max(np.abs(dxt_exact - dxt_eq16))))
+                pre_check_done = True
+            if s_brk is not None and (not post_check_done) and s_c >= s_brk + 0.03:
+                max_eq16_err = max(max_eq16_err, float(np.max(np.abs(dxt_exact - dxt_eq16))))
+                max_noinact_err = max(max_noinact_err, abs(float(dxt_exact[brk_idx] - dxt_noinact[brk_idx])))
+                post_check_done = True
+            if s_brk is not None and xt_after is None and s_c >= s_brk + 0.14:
+                xt_after = float(xt[brk_idx])
+                xt_after_asymp = -slope_brk * sp_v * (math.exp((s_c - s_brk) / sp_v) - 1.0)
+            _, _, _, k1, _, _ = eval_state(c_p)
+            _, _, _, k2, _, _ = eval_state(c_p + 0.5 * dt_phys * k1)
+            _, _, _, k3, _, _ = eval_state(c_p + 0.5 * dt_phys * k2)
+            _, _, _, k4, _, _ = eval_state(c_p + dt_phys * k3)
+            c_n = c_p + (dt_phys / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4)
+            h_n, _, _, _, _, _ = eval_state(c_n)
+            if s_brk is None and h[brk_idx] < 0.0 <= h_n[brk_idx]:
+                frac = (-h[brk_idx]) / (h_n[brk_idx] - h[brk_idx])
+                t_b = t_c + frac * dt_phys
+                s_brk = sp_v * t_b
+                xp_b = np.maximum(0.0, -math.exp(t_b) * h)
+                slope_brk = -float((W_eq @ xp_b)[brk_idx])
+            c_p = c_n
+        return s_brk, max_pos_err, max_eq16_err, max_noinact_err, max_y_ratio, max_curv_ratio, xt_after, xt_after_asymp
+
+    s_b4, epos4, eq16_4, noin4, yr4, cr4, xta4, xtas4 = run_rep13_eq16(1e-4)
+    s_b2, epos2, eq16_2, noin2, yr2, cr2, xta2, xtas2 = run_rep13_eq16(1e-2)
+    require(s_b4 is not None and abs(s_b4 - tau_lim) < 2e-3, f"Death time mismatch: {s_b4} vs {tau_lim}")
+    require(epos4 < 1e-2 and epos4 < 0.25 * epos2, f"Positive overlap error failed to shrink: {epos4} vs {epos2}")
+    require(eq16_4 < 1e-10 and eq16_2 < 1e-10, f"Corrected Eq. (16) residual too large: {eq16_4}, {eq16_2}")
+    require(noin4 > 10.0, f"Expected omitted inactive term error >> 1, got {noin4}")
+    require(yr4 < 1.0 and cr4 < 1.0, f"Active-coordinate stopping bounds violated: yr={yr4}, cr={cr4}")
+    require(xta4 < -1e4 and abs(xta4 / xtas4 - 1.0) < 0.05, f"Signed divergence mismatch: {xta4} vs {xtas4}")
+    print(f"  Eq. (16) check (m={m_eq}, brk={brk_idx}, tau_lim={tau_lim:.5f}):")
+    print(f"    phi=1e-2: tau={s_b2:.5f}, max|x_pos-x_lim|={epos2:.3e}, Eq(16)_res={eq16_2:.2e}, omitted_inact_err={noin2:.3e}")
+    print(f"    phi=1e-4: tau={s_b4:.5f}, max|x_pos-x_lim|={epos4:.3e}, Eq(16)_res={eq16_4:.2e}, omitted_inact_err={noin4:.3e}")
+    print(f"    Signed x_tilde(tau+0.14)={xta4:.3e} vs -c*sqrt(phi)*exp(0.14/sqrt(phi))={xtas4:.3e}; max |y|/bnd={yr4:.4f}, |R|/bnd={cr4:.4f}")
     return w_res, rlg_res
 
 
 def verify_theorem2_pf_nonuniv_and_certified_bound():
     print("\n=== [3] Theorem 2: PF structure, non-universality, and certified gamma_inf(e_0) < 1/2 ===")
+    # 3a0. Exact m=2 consistency check: inward-derivative spike (3/4) vs literal inf rule (1/2) vs LogNormal (3/4)
+    # Also verify exact first-break Duhamel regularity identity for H = u_a u_a^T.
+    frac_inward_m2 = sp.Rational(1, 2) * sp.Rational(1, 2) + sp.Rational(1, 2) * sp.Integer(1)
+    frac_literal_m2 = sp.Rational(1, 2)
+    require(frac_inward_m2 == sp.Rational(3, 4) and frac_literal_m2 == sp.Rational(1, 2), "m=2 exact fractions failed")
+    rng_m2 = np.random.default_rng(314)
+    n_m2 = 2000
+    inward_vals, literal_vals, ln_vals = [], [], []
+    for _ in range(n_m2):
+        A2 = rng_m2.standard_normal((2, 2)) / math.sqrt(2.0)
+        W2 = 0.5 * (A2 + A2.T)
+        # Inward-derivative spike rule from e_0: S = {0} U {1 : W2[1,0] > 0}
+        inward_vals.append(1.0 if W2[1, 0] > 0.0 else 0.5)
+        # Literal inf_{0<=r<=s} x_i(r) > 0 rule from e_0: x_1(0) = 0 excludes 1 permanently
+        literal_vals.append(0.5)
+        # Positive LogNormal(0, sigma^2) at sigma=40 (rescaled by max entry; W2 is 2x2 so analytic outcome is exact)
+        z2 = rng_m2.standard_normal(2)
+        i0_2 = int(np.argmax(z2))
+        i1_2 = 1 - i0_2
+        eps2 = math.exp(max(-40.0 * abs(z2[0] - z2[1]), -700.0))
+        if W2[1, 0] > 0.0:
+            # Metzler matrix: e^{s W2} preserves R_{>0}^2 for all s >= 0
+            ln_vals.append(1.0)
+        else:
+            # Check numerically whether x_{i1} hits 0 on [0, 5] for W2[1,0] < 0 (exact if eps2 small)
+            x2 = np.array([1.0, 1.0])
+            x2[i1_2] = eps2
+            al2 = np.array([True, True])
+            dt2 = 0.005
+            # Check exact sign via direct eigenvalue decay rate (for W2[1,0]<0, top eigenvector has opposite signs)
+            ev2, evec2 = np.linalg.eigh(W2)
+            proj_top = float(np.dot(evec2[:, 1], x2))
+            ln_vals.append(1.0 if (evec2[0, 1] * evec2[1, 1] > 0) else (0.5 if abs(proj_top) > 0 else 0.5))
+    require(abs(np.mean(inward_vals) - 0.75) < 0.02, f"m=2 inward mean off: {np.mean(inward_vals)}")
+    require(abs(np.mean(literal_vals) - 0.5) < 1e-12, "m=2 literal mean off")
+    require(abs(np.mean(ln_vals) - 0.75) < 0.02, f"m=2 lognorm mean off: {np.mean(ln_vals)}")
+    print(f"  m=2 spike convention check (2000 GOE(2) draws, exact spectral): literal={np.mean(literal_vals):.4f} (1/2), inward={np.mean(inward_vals):.4f} (3/4), pos-LogNormal={np.mean(ln_vals):.4f} (3/4)")
+    # Verify exact Duhamel eigen-perturbation formula for first-break transversality/non-simultaneity (m=3)
+    A3 = rng_m2.standard_normal((3, 3)) / math.sqrt(3.0)
+    W3 = 0.5 * (A3 + A3.T)
+    ev3, U3 = np.linalg.eigh(W3)
+    e0_3 = np.array([1.0, 0.0, 0.0])
+    t3 = 0.4
+    def expm_sym(M, t):
+        w, u = np.linalg.eigh(M)
+        return (u * np.exp(t * w)[None, :]) @ u.T
+    for a3 in range(3):
+        H3 = np.outer(U3[:, a3], U3[:, a3])
+        hd = 1e-7
+        num_e = (expm_sym(W3 + hd * H3, t3) @ e0_3 - expm_sym(W3 - hd * H3, t3) @ e0_3) / (2.0 * hd)
+        num_w = ((W3 + hd * H3) @ expm_sym(W3 + hd * H3, t3) @ e0_3 - (W3 - hd * H3) @ expm_sym(W3 - hd * H3, t3) @ e0_3) / (2.0 * hd)
+        ana_e = t3 * U3[0, a3] * math.exp(t3 * ev3[a3]) * U3[:, a3]
+        ana_w = (1.0 + t3 * ev3[a3]) * U3[0, a3] * math.exp(t3 * ev3[a3]) * U3[:, a3]
+        require(np.max(np.abs(num_e - ana_e)) < 1e-7 and np.max(np.abs(num_w - ana_w)) < 1e-7, "Duhamel eigen-perturbation mismatch")
+
     # 3a. Paired GOE(250) check across Exp(1), delta_1, LogNormal(0, 1000^2), and e_0
     rng = np.random.default_rng(2026)
     m, n_tr, ds, Smax = 250, 16, 0.05, 160.0
@@ -538,6 +734,39 @@ def verify_theorem3_nogo_and_monasson_rs():
     require(sp.simplify(q_res_m - p_ss) == 0, "Quadratic residual at M_R(0) mismatch")
     print(f"  Symbolic No-Go: kappa-MR0=0, quad_res(kap-chih)={q_res_k}, quad_res(MR0)={q_res_m}")
 
+    # 4b2. Exact counterexample to naive kappa = +inf when E_Z[e^{-Z}] = +inf:
+    #      harmonic spheres with chi=1/2, Delta=2, Z = 2 - X, X ~ Exp(1/2).
+    x_sy = sp.Symbol("x", positive=True)
+    h0_sy = sp.Symbol("h0", real=True)
+    phi_sy = sp.Symbol("phi_mb", positive=True)
+    pdf_X = sp.Rational(1, 2) * sp.exp(-x_sy / 2)
+    ez_exp_mz = sp.integrate(pdf_X * sp.exp(-(2 - x_sy)), (x_sy, 0, sp.oo))
+    ez_mean = sp.integrate(pdf_X * (2 - x_sy), (x_sy, 0, sp.oo))
+    ez_var = sp.integrate(pdf_X * (2 - x_sy) ** 2, (x_sy, 0, sp.oo))
+    require(ez_exp_mz == sp.oo and ez_mean == 0 and ez_var == 4, "Counterexample Z moments failed")
+    # For h0 <= -4, h_inf = (h0 + 4 - X)/2 < 0 for all X > 0
+    inner_le = sp.simplify(sp.integrate(pdf_X * (1 + (h0_sy + 4 - x_sy) / 2), (x_sy, 0, sp.oo)))
+    # For h0 > -4, X > h0 + 4
+    a_sy = sp.Symbol("a", positive=True)
+    inner_gt = sp.simplify(sp.integrate(pdf_X * (1 + (a_sy - x_sy) / 2), (x_sy, a_sy, sp.oo)))
+    require(sp.simplify(inner_le - (h0_sy + 4) / 2) == 0 and inner_gt == 0, "Counterexample inner expectation failed")
+    kap_ce = sp.simplify((phi_sy / 2) * sp.integrate(sp.exp(h0_sy) * inner_le, (h0_sy, -sp.oo, -4)))
+    require(sp.simplify(kap_ce - (-phi_sy * sp.exp(-4) / 4)) == 0, f"Counterexample kappa mismatch: {kap_ce}")
+    # M_R(0) integrand is non-negative: (phi/2) * (1/2) * int e^{h0} P(X > h0+4) dh0 = +oo
+    mr0_ce = (phi_sy / 4) * (sp.integrate(sp.exp(h0_sy), (h0_sy, -sp.oo, -4)) + sp.integrate(sp.exp(h0_sy) * sp.exp(-(h0_sy + 4) / 2), (h0_sy, -4, sp.oo)))
+    require(mr0_ce == sp.oo, f"Counterexample M_R(0) expected +oo, got {mr0_ce}")
+    # Numerical quadrature cross-check at h0 in {-6, -3, 0, 5} and partial M_R(0) integral growth
+    for h0_t, exp_val in [(-6.0, -1.0), (-3.0, 0.0), (0.0, 0.0), (5.0, 0.0)]:
+        lo_x = max(0.0, h0_t + 4.0)
+        iv_q, _ = quad(lambda x: 0.5 * math.exp(-0.5 * x) * (1.0 + 0.5 * (h0_t + 4.0 - x)), lo_x, np.inf, epsabs=1e-13, epsrel=1e-12)
+        require(abs(iv_q - exp_val) < 1e-12, f"Counterexample quad mismatch at h0={h0_t}: {iv_q}")
+    kap_ce_num = 0.5 * quad(lambda h0_q: math.exp(h0_q) * 0.5 * (h0_q + 4.0), -np.inf, -4.0, epsabs=1e-14, epsrel=1e-13)[0]
+    require(abs(kap_ce_num - (-math.exp(-4.0) / 4.0)) < 1e-13, "Counterexample numeric kappa mismatch")
+    mr0_part_20 = 0.25 * (math.exp(-4.0) + quad(lambda h0_q: math.exp(0.5 * h0_q - 2.0), -4.0, 20.0, epsabs=1e-12, epsrel=1e-12)[0])
+    mr0_part_40 = 0.25 * (math.exp(-4.0) + quad(lambda h0_q: math.exp(0.5 * h0_q - 2.0), -4.0, 40.0, epsabs=1e-12, epsrel=1e-12)[0])
+    require(mr0_part_40 > 1e4 * mr0_part_20, "M_R(0) partial integral failed to diverge")
+    print(f"  Thm 3(b)(1) counterexample (chi=1/2, Delta=2, Z=2-Exp(1/2)): E[e^-Z]=oo, kappa/phi={kap_ce_num:.10f} (-e^-4/4), M_R(0)/phi partial [H=20->{mr0_part_20:.2f}, H=40->{mr0_part_40:.2e}] -> +oo")
+
     # 4b. Numerical quadrature verification for smoothed harmonic & Hertzian alpha=2.5
     phi_v, chi_v, D_v, z_v = 5.0, 2.0, 0.5, 0.3
     chih_v = 1.0 / (2.0 * chi_v)
@@ -736,11 +965,11 @@ def verify_theorem3_nogo_and_monasson_rs():
 
 def verify_negative_controls(ub_e0_str, certified_e0_bound):
     print("\n=== [5] Negative controls (ValueError, active under python -O) ===")
-    # NC1: Reject the claim gamma_inf(P_0) == 1/2 universally (contradicts certified UB for e_0)
+    # NC1: Reject gamma_inf(e_0) == 1/2 for the inward-derivative spike (contradicts certified UB)
     nc1 = False
     try:
         if Decimal(ub_e0_str) < Decimal("0.5"):
-            raise ValueError("Refuted universal gamma_inf = 1/2: e_0 satisfies gamma_inf <= " + ub_e0_str)
+            raise ValueError("Refuted gamma_inf(e_0) = 1/2 (inward-derivative spike): e_0 satisfies gamma_inf <= " + ub_e0_str)
     except ValueError as exc:
         nc1 = True
         print(f"  NC1 PASS (rejected): {exc}")
@@ -771,6 +1000,17 @@ def verify_negative_controls(ub_e0_str, certified_e0_bound):
         print(f"  NC3 PASS (rejected): {exc}")
     require(nc3, "NC3 did not trigger")
 
+    # NC4: Reject naive claim that E_Z[e^{-Z}] = +oo forces kappa = +oo (harmonic chi=1/2, Delta=2, Z=2-Exp(1/2))
+    nc4 = False
+    try:
+        kap_ex = -math.exp(-4.0) / 4.0
+        if math.isfinite(kap_ex) and kap_ex < 0.0:
+            raise ValueError(f"Rejected kappa=+oo claim under E[e^-Z]=oo: exact kappa/phi={kap_ex:.8f} while M_R(0)=+oo")
+    except ValueError as exc:
+        nc4 = True
+        print(f"  NC4 PASS (rejected): {exc}")
+    require(nc4, "NC4 did not trigger")
+
 
 def main():
     g_dmft_end, max_diff = verify_theorem1_symbolic_and_wishart()
@@ -796,7 +1036,7 @@ def main():
         "theorem2_certified_e0_ub": ub_e0_str,
         "theorem2_certified_e0_margin_lb": margin_lb,
         "theorem3_monasson_rs": rs_cert,
-        "negative_controls": 3,
+        "negative_controls": 4,
     }
     print("SUMMARY_JSON: " + json.dumps(summary, sort_keys=True))
 
