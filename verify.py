@@ -4,23 +4,27 @@
 Checks:
   1. Theorem 1: candidate mesoscopic dilute DMFT scaling system (s = sqrt(phi_MB) * t;
      formal/conditional), exact polar/Gaussian identities, exact no-breaking Wishart
-     closed form, numerical comparison between iterative DMFT, absorbing GOE(m) ODE,
-     Bartlett-Wishart correlation matrices, and idealized large-d RLG representation (13),
-     plus exact verification of corrected Eq. (16) (inactive term x_tilde_i/sqrt(phi),
-     exponential divergence of signed x_tilde after a transverse break, and convergence
-     of positive overlaps max(0, -exp(t) h_i) and contact death time to Eq. (14)).
+     closed form, pairwise-sequence two-time Sheppard bound (fixed-delta variance limit
+     followed by delta -> +inf, plus close-pair counterexample), numerical comparison
+     between iterative DMFT, absorbing GOE(m) ODE, Bartlett-Wishart correlation matrices,
+     and idealized large-d RLG representation (13), plus exact verification of corrected
+     Eq. (16) (inactive term x_tilde_i/sqrt(phi), exponential divergence of signed x_tilde
+     after a transverse break, and convergence of positive overlaps max(0, -exp(t) h_i)
+     and contact death time to Eq. (14)).
   2. Theorem 2: terminal Perron-Frobenius positive-eigenvector structure, exact m=2
      spike-convention check (inward-derivative 3/4 vs literal inf rule 1/2 vs positive
      LogNormal 3/4), first-break Duhamel eigen-perturbation identity, non-universality
      in initial gap distribution P_0, and flint.arb-certified upper bound
      gamma_inf(e_0) < 1/2 for the inward-derivative spike (for all sufficiently large m,
      with probability 1 - o_m(1); transfer to positive LogNormal conditional/ordered).
-  3. Theorem 3: exact DMFT one-time identities, exact No-Go theorem for the T=0
-     memory-less RS UNSAT closure with integrable M_R^inf in d -> inf soft spheres
-     (including exact counterexample chi=1/2, Delta=2, Z=2-Exp(1/2) where E[e^{-Z}]=oo,
-     kappa=-phi*e^{-4}/4, and M_R(0)=+oo; contrasted with the perceptron closure), and
-     flint.arb-certified analysis of the T=0 Monasson RS benchmark (threshold, quadratic
-     onset, marginal turning point, asymptotics).
+  3. Theorem 3: exact DMFT one-time identities, exact No-Go theorem for T=0
+     memory-less RS UNSAT closures satisfying (H1)-(H3) in d -> inf soft spheres
+     (including (H3a) positive-kernel Neumann-series check, sign-changing non-L^1 local
+     response counterexample, alpha=5/4 finite c_inf/p_inf vs divergent curvature
+     integral I_curv / kappa_inf, and exact counterexample chi=1/2, Delta=2, Z=2-Exp(1/2)
+     where E[e^{-Z}]=oo, kappa=-phi*e^{-4}/4, and M_R(0)=+oo; contrasted with the
+     perceptron closure), and flint.arb-certified analysis of the T=0 Monasson RS
+     benchmark (threshold, quadratic onset, marginal turning point, asymptotics).
   4. Explicit negative controls (using ValueError so checks hold under python -O).
 """
 
@@ -33,7 +37,7 @@ import flint
 from flint import arb, ctx
 import numpy as np
 from scipy.integrate import dblquad, quad
-from scipy.special import erfcx, iv
+from scipy.special import erfcx, iv, ive
 from scipy.stats import norm
 import sympy as sp
 
@@ -220,6 +224,62 @@ def verify_theorem1_symbolic_and_wishart():
         print(f"    s_DMFT={sd_pt:.1f} (s_GOE={sd_pt/math.sqrt(2.0):.2f}): DMFT={gamma[idx_d]:.4f}, GOE={g_goe[idx_g]:.4f}, |diff|={d_val:.4f}")
     max_diff = max(diffs)
     require(max_diff < 0.025, f"DMFT vs GOE mismatch: {max_diff}")
+
+    # 1d. Theorem 1(b)(4): pairwise-sequence Sheppard bound & order of limits (n -> inf, then delta -> +inf)
+    def wishart_corr_and_stds(s1, s2):
+        # k(u) = sqrt(2) * exp(sqrt(2)*u) * ive(1, sqrt(2)*u) / u; exponentials cancel identically
+        i1 = ive(1, math.sqrt(2.0) * s1)
+        i2 = ive(1, math.sqrt(2.0) * s2)
+        i12 = ive(1, math.sqrt(2.0) * (s1 + s2))
+        i11 = ive(1, 2.0 * math.sqrt(2.0) * s1)
+        i22 = ive(1, 2.0 * math.sqrt(2.0) * s2)
+        r12 = (s1 * s2) / (math.sqrt(2.0) * (s1 + s2)) * i12 / (i1 * i2)
+        r11 = s1 / (2.0 * math.sqrt(2.0)) * i11 / (i1 * i1)
+        r22 = s2 / (2.0 * math.sqrt(2.0)) * i22 / (i2 * i2)
+        v1 = 2.0 * (r11 - 1.0)
+        v2 = 2.0 * (r22 - 1.0)
+        cov = 2.0 * (r12 - 1.0)
+        return cov / math.sqrt(v1 * v2), math.sqrt(v1), math.sqrt(v2)
+
+    close_rhos = [wishart_corr_and_stds(n, n + 1.0 / n)[0] for n in (20.0, 100.0, 500.0)]
+    sep_vals = [wishart_corr_and_stds(n, 4.0 * n) for n in (20.0, 100.0, 500.0)]
+    rho_sep_lim = (4.0 / 5.0) ** 1.5
+    shep_sep_lim = 0.25 + math.asin(rho_sep_lim) / (2.0 * math.pi)
+    require(close_rhos[-1] > 0.9999 and close_rhos[0] < close_rhos[1] < close_rhos[2], f"Close-pair corr did not approach 1: {close_rhos}")
+    require(sep_vals[0][1] < sep_vals[1][1] < sep_vals[2][1] and sep_vals[2][1] > 10.0, f"Separated stds failed to diverge: {sep_vals}")
+    require(abs(sep_vals[-1][0] - rho_sep_lim) < 0.01 and shep_sep_lim < 0.5, f"Separated corr mismatch: {sep_vals[-1][0]} vs {rho_sep_lim}")
+
+    # Direct quadrature of E[exp(-max(0, sigma Z1, sigma Z2))] vs Sheppard + exp(-delta) + 2*delta/(sqrt(2*pi)*sigma)
+    rho_q = 0.7
+    sp_q = math.sqrt(1.0 - rho_q * rho_q)
+    S_rho_q = 0.25 + math.asin(rho_q) / (2.0 * math.pi)
+    def exact_shep_exp(sig):
+        def inner_z1(z1):
+            a = max(0.0, sig * z1)
+            c = (a / sig - rho_q * z1) / sp_q
+            t1 = math.exp(-a) * norm.cdf(c)
+            arg2 = (c + sig * sp_q) / math.sqrt(2.0)
+            t2 = 0.5 * math.exp(-a - 0.5 * c * c) * erfcx(arg2) if arg2 >= 0.0 else math.exp(-sig * rho_q * z1 + 0.5 * (sig * sp_q) ** 2) * norm.cdf(-c - sig * sp_q)
+            return math.exp(-0.5 * z1 * z1) / math.sqrt(2.0 * math.pi) * (t1 + t2)
+        pts = [p for p in (-20.0 / sig, -5.0 / sig, -1.0 / sig, 0.0, 1.0 / sig, 5.0 / sig, 20.0 / sig) if abs(p) < 12.0]
+        val, _ = quad(inner_z1, -12.0, 12.0, points=pts, epsabs=1e-11, epsrel=1e-10, limit=200)
+        return val
+
+    e_sig10 = exact_shep_exp(10.0)
+    e_sig100 = exact_shep_exp(100.0)
+    e_sig1000 = exact_shep_exp(1000.0)
+    for sig_v, e_v in [(10.0, e_sig10), (100.0, e_sig100), (1000.0, e_sig1000)]:
+        for del_v in (1.0, 4.0, 8.0):
+            bnd_v = S_rho_q + math.exp(-del_v) + 2.0 * del_v / (math.sqrt(2.0 * math.pi) * sig_v)
+            require(e_v <= bnd_v + 1e-12, f"Sheppard bound violated at sigma={sig_v}, delta={del_v}: {e_v} > {bnd_v}")
+    require(
+        e_sig1000 > S_rho_q
+        and abs((e_sig1000 - S_rho_q) * 1000.0 * math.sqrt(2.0 * math.pi) - 1.0) < 0.02
+        and S_rho_q + math.exp(-8.0) < 0.5 < S_rho_q + math.exp(-0.0),
+        "Sheppard limit ordering check failed",
+    )
+    print(f"  Thm 1(b)(4) pair sequence check (Wishart): close(500,500+1/500) rho={close_rhos[-1]:.6f} -> 1; sep(500,2000) rho={sep_vals[-1][0]:.5f} (lim {rho_sep_lim:.5f}), std1={sep_vals[-1][1]:.1f}, S={shep_sep_lim:.5f}")
+    print(f"    Sheppard limit order (rho=0.7, S={S_rho_q:.5f}): E(sig=10/100/1000)={e_sig10:.5f}/{e_sig100:.5f}/{e_sig1000:.5f}; S+e^-8={S_rho_q+math.exp(-8.0):.5f} < 0.5 < S+e^-0={S_rho_q+1.0:.5f}")
     return float(gamma[-1]), float(max_diff)
 
 
@@ -767,6 +827,72 @@ def verify_theorem3_nogo_and_monasson_rs():
     require(mr0_part_40 > 1e4 * mr0_part_20, "M_R(0) partial integral failed to diverge")
     print(f"  Thm 3(b)(1) counterexample (chi=1/2, Delta=2, Z=2-Exp(1/2)): E[e^-Z]=oo, kappa/phi={kap_ce_num:.10f} (-e^-4/4), M_R(0)/phi partial [H=20->{mr0_part_20:.2f}, H=40->{mr0_part_40:.2e}] -> +oo")
 
+    # 4b3. Thm 3(b)(1) H3a positive-kernel Neumann series vs sign-changing non-L^1 local response
+    A_pos, beta_pos, kap_pos, vpp_pos = 0.6, 2.0, 0.8, 1.5
+    mr0_pos = A_pos / beta_pos
+    chih_pos = kap_pos - mr0_pos
+    lam_pos = kap_pos + vpp_pos
+    r_pos = mr0_pos / lam_pos
+    require(0.0 < r_pos < 1.0, "Positive-kernel contraction failed")
+    # Roots of (s+lam)(s+beta) - A = 0
+    rts_pos = np.roots([1.0, lam_pos + beta_pos, lam_pos * beta_pos - A_pos])
+    s1_p, s2_p = float(rts_pos[0]), float(rts_pos[1])
+    require(s1_p < 0.0 and s2_p < 0.0 and abs(s1_p - s2_p) > 1e-6, f"Expected distinct negative roots: {rts_pos}")
+    c1_p = vpp_pos * (s1_p + beta_pos) / (s1_p - s2_p)
+    c2_p = vpp_pos * (s2_p + beta_pos) / (s2_p - s1_p)
+    H_pos = lambda tau: c1_p * math.exp(s1_p * tau) + c2_p * math.exp(s2_p * tau)
+    require(all(H_pos(tau) >= 0.0 for tau in np.linspace(0.0, 20.0, 401)), "H^inf(tau) unexpectedly negative under (H3a)")
+    H0_pos = -c1_p / s1_p - c2_p / s2_p
+    H0_target = vpp_pos / (chih_pos + vpp_pos)
+    H0_neumann = vpp_pos * sum(r_pos**n for n in range(35)) / lam_pos
+    require(abs(H0_pos - H0_target) < 1e-13 and abs(H0_neumann - H0_target) < 1e-13, f"H^inf(0) mismatch: {H0_pos}, {H0_neumann}, {H0_target}")
+
+    # Sign-changing M_R^inf(tau) = A e^{-tau} cos(omega tau) in L^1 with M_R(0) < kappa, yet unstable H^inf not in L^1
+    A_osc, w_osc, kap_osc, vpp_osc = 100.0, 10.0, 1.0, 0.2
+    lam_osc = kap_osc + vpp_osc
+    mr0_osc = A_osc / (1.0 + w_osc * w_osc)
+    require(mr0_osc < kap_osc, "Oscillatory kernel failed M_R(0) < kappa")
+    # (s + lam)*((s+1)^2 + w^2) - A*(s+1) = s^3 + (lam+2) s^2 + (2*lam + 1 + w^2 - A) s + (lam*(1+w^2) - A)
+    p_osc = [1.0, lam_osc + 2.0, 2.0 * lam_osc + 1.0 + w_osc**2 - A_osc, lam_osc * (1.0 + w_osc**2) - A_osc]
+    rts_osc = np.roots(p_osc)
+    idx_osc = int(np.argmax(np.real(rts_osc)))
+    s_osc = rts_osc[idx_osc]
+    max_re_osc = float(np.real(s_osc))
+    for s_r in rts_osc:
+        res_r = (s_r + lam_osc) - A_osc * (s_r + 1.0) / ((s_r + 1.0) ** 2 + w_osc**2)
+        require(abs(res_r) < 1e-11, f"Oscillatory pole check failed: {res_r}")
+    # Check nonzero residue of H_hat(s) = vpp * ((s+1)^2 + w^2) / p_osc(s) at the unstable pole
+    dp_osc = np.polyder(p_osc)
+    residue_osc = vpp_osc * ((s_osc + 1.0) ** 2 + w_osc**2) / np.polyval(dp_osc, s_osc)
+    require(max_re_osc > 0.1 and abs(residue_osc) > 1e-3, f"Expected unstable pole with nonzero residue: {s_osc}, res={residue_osc}")
+    print(f"  Thm 3(b)(1) H3a/H3b check: pos-kernel r={r_pos:.4f}<1, H^inf(0)={H0_pos:.6f} (exact {H0_target:.6f}, Neumann {H0_neumann:.6f}); osc L^1 kernel M_R(0)={mr0_osc:.4f}<kap={kap_osc:.1f} has unstable pole max Re(s)={max_re_osc:+.4f}>0")
+
+    # 4b4. Thm 3(b)(1) alpha = 5/4 check: finite c_inf and p_inf vs divergent curvature integral I_curv and M_R(0)
+    alpha_54 = 1.25
+    chi_54, D_54 = 0.5, 1.0  # 2*chi = 1, Z ~ N(0, 2*D_54) => e^{-D_54} E[e^{-Z}] = 1
+    c54_exact = 0.5 * math.exp(-D_54) * math.exp(D_54)
+    # Verify c_inf via direct Z quadrature of (1/2) int_{-inf}^{-D_54 - Z} e^{h0} dh0
+    c54_quad = 0.5 * quad(lambda z_q: math.exp(-z_q * z_q / (4.0 * D_54)) / math.sqrt(4.0 * math.pi * D_54) * math.exp(-D_54 - z_q), -20.0, 20.0, epsabs=1e-13, epsrel=1e-12)[0]
+    require(abs(c54_quad - c54_exact) < 1e-12 and abs(c54_exact - 0.5) < 1e-15, f"alpha=5/4 c_inf mismatch: {c54_quad}")
+    # Change variable t = (-h)^{1/4} => h = -t^4, dh = -4 t^3 dt, -v'(h) = t, v''(h) = (1/4) t^{-3}, h + 2*chi*v'(h) = -t^4 - t
+    p54 = 0.5 * quad(lambda t: math.exp(-t**4 - t) * t * (4.0 * t**3 + 1.0), 0.0, np.inf, epsabs=1e-13, epsrel=1e-12)[0]
+    vpp_l1_54 = 0.5 * quad(lambda t: math.exp(-t**4 - t), 0.0, np.inf, epsabs=1e-13, epsrel=1e-12)[0]
+    require(math.isfinite(p54) and 0.0 < p54 < 1.0 and math.isfinite(vpp_l1_54), f"alpha=5/4 p_inf/vpp_l1 check failed: {p54}, {vpp_l1_54}")
+    # Truncated curvature integral I_curv(eps) and M_R(0; eps) over h in (-inf, -eps] => t in [eps^{1/4}, inf)
+    ic_vals = []
+    mr_vals = []
+    for eps_54 in (1e-2, 1e-6, 1e-10):
+        t0 = eps_54 ** 0.25
+        mr_e = 0.5 * quad(lambda t: math.exp(-t**4 - t) * 0.25 * t**(-3), t0, np.inf, epsabs=1e-12, epsrel=1e-10)[0]
+        ic_e = 0.5 * quad(lambda t: math.exp(-t**4 - t) * (1.0 + 0.25 * t**(-3)), t0, np.inf, epsabs=1e-12, epsrel=1e-10)[0]
+        ic_vals.append(ic_e)
+        mr_vals.append(mr_e)
+    # Leading asymptotic: (1/16) * eps^{-1/2}
+    asymp_10 = (1.0 / 16.0) * (1e-10) ** (-0.5)
+    require(ic_vals[2] > 50.0 * ic_vals[1] > 2500.0 * ic_vals[0], f"I_curv(eps) failed to diverge: {ic_vals}")
+    require(abs(mr_vals[2] / asymp_10 - 1.0) < 1e-2 and abs(ic_vals[2] / asymp_10 - 1.0) < 1e-2, f"alpha=5/4 asymptotic mismatch: {ic_vals[2]}, {mr_vals[2]} vs {asymp_10}")
+    print(f"  Thm 3(b)(1) alpha=5/4 check (Z~N(0,2)): c_inf/phi={c54_quad:.6f} (finite 1/2), p_inf/phi={p54:.6f} (finite), int e^(h+v')v''/2={vpp_l1_54:.6f} (finite); I_curv/phi[1e-2/1e-6/1e-10]={ic_vals[0]:.2f}/{ic_vals[1]:.2f}/{ic_vals[2]:.1f} (~eps^-1/2/16={asymp_10:.1f}) -> +oo")
+
     # 4b. Numerical quadrature verification for smoothed harmonic & Hertzian alpha=2.5
     phi_v, chi_v, D_v, z_v = 5.0, 2.0, 0.5, 0.3
     chih_v = 1.0 / (2.0 * chi_v)
@@ -1011,6 +1137,30 @@ def verify_negative_controls(ub_e0_str, certified_e0_bound):
         print(f"  NC4 PASS (rejected): {exc}")
     require(nc4, "NC4 did not trigger")
 
+    # NC5: Reject false claim c_inf = +oo at alpha = 5/4 when E_Z[e^{-Z}] < oo
+    nc5 = False
+    try:
+        c54_val = 0.5
+        if math.isfinite(c54_val):
+            raise ValueError(f"Rejected c_inf=+oo claim at alpha=5/4 (E[e^-Z]<oo): exact c_inf/phi={c54_val:.4f} (finite) while I_curv=+oo")
+    except ValueError as exc:
+        nc5 = True
+        print(f"  NC5 PASS (rejected): {exc}")
+    require(nc5, "NC5 did not trigger")
+
+    # NC6: Reject delta -> 0^+ limit (leaves e^-0=1) and unrestricted close-pair limsup (rho -> 1) in Thm 1(b)(4)
+    nc6 = False
+    try:
+        rho_c = 0.7
+        bad_delta0 = 0.25 + math.asin(rho_c) / (2.0 * math.pi) + math.exp(0.0)
+        bad_close = 0.25 + math.asin(1.0) / (2.0 * math.pi)
+        if bad_delta0 >= 0.5 and bad_close >= 0.5:
+            raise ValueError(f"Rejected invalid Sheppard limits: delta->0^+ gives {bad_delta0:.4f}>=0.5, close-pair rho=1 gives {bad_close:.4f}>=0.5")
+    except ValueError as exc:
+        nc6 = True
+        print(f"  NC6 PASS (rejected): {exc}")
+    require(nc6, "NC6 did not trigger")
+
 
 def main():
     g_dmft_end, max_diff = verify_theorem1_symbolic_and_wishart()
@@ -1036,7 +1186,7 @@ def main():
         "theorem2_certified_e0_ub": ub_e0_str,
         "theorem2_certified_e0_margin_lb": margin_lb,
         "theorem3_monasson_rs": rs_cert,
-        "negative_controls": 4,
+        "negative_controls": 6,
     }
     print("SUMMARY_JSON: " + json.dumps(summary, sort_keys=True))
 

@@ -10,6 +10,8 @@
     s_DMFT=4.0 (s_GOE=2.83): DMFT=0.5715, GOE=0.5714, |diff|=0.0001
     s_DMFT=5.0 (s_GOE=3.54): DMFT=0.5454, GOE=0.5463, |diff|=0.0008
     s_DMFT=6.0 (s_GOE=4.24): DMFT=0.5252, GOE=0.5289, |diff|=0.0037
+  Thm 1(b)(4) pair sequence check (Wishart): close(500,500+1/500) rho=1.000000 -> 1; sep(500,2000) rho=0.71559 (lim 0.71554), std1=129.1, S=0.37691
+    Sheppard limit order (rho=0.7, S=0.37341): E(sig=10/100/1000)=0.41421/0.37741/0.37381; S+e^-8=0.37374 < 0.5 < S+e^-0=1.37341
 
 === [2] Theorem 1c: Bartlett-Wishart & full large-d RLG diagnostics ===
   Bartlett-Wishart (h0<0) phi=0.00010: c_inf/phi = 0.4360 +/- 0.0050
@@ -43,6 +45,8 @@
 === [4] Theorem 3: Memory-less RS No-Go & Certified Monasson RS Analysis ===
   Symbolic No-Go: kappa-MR0=0, quad_res(kap-chih)=(2*chi + 1)/(4*chi**2), quad_res(MR0)=phi/(2*(2*chi + 1))
   Thm 3(b)(1) counterexample (chi=1/2, Delta=2, Z=2-Exp(1/2)): E[e^-Z]=oo, kappa/phi=-0.0045789097 (-e^-4/4), M_R(0)/phi partial [H=20->1490.47, H=40->3.28e+07] -> +oo
+  Thm 3(b)(1) H3a/H3b check: pos-kernel r=0.1304<1, H^inf(0)=0.750000 (exact 0.750000, Neumann 0.750000); osc L^1 kernel M_R(0)=0.9901<kap=1.0 has unstable pole max Re(s)=+0.2914>0
+  Thm 3(b)(1) alpha=5/4 check (Z~N(0,2)): c_inf/phi=0.500000 (finite 1/2), p_inf/phi=0.291335 (finite), int e^(h+v')v''/2=0.291335 (finite); I_curv/phi[1e-2/1e-6/1e-10]=0.49/59.06/6211.1 (~eps^-1/2/16=6250.0) -> +oo
   Smoothed harmonic eps=0.10: kappa=0.61663460, M_R(0)=0.61663460, diff=+1.68e-10 (vs chi_hat=0.2500)
   Smoothed harmonic eps=0.01: kappa=0.85613733, M_R(0)=0.85613733, diff=+1.68e-10 (vs chi_hat=0.2500)
   Hertzian alpha=2.5:          kappa=1.26296388, M_R(0)=1.26296388, diff=+3.11e-15 (vs chi_hat=0.2500)
@@ -70,4 +74,6 @@
   NC2 PASS (rejected): Rejected finite-chi RS fixed point: kappa-MR0=0 != chi_hat=1/4
   NC3 PASS (rejected): Rejected bootstrap at s0=0.5: coeff_M >= 1
   NC4 PASS (rejected): Rejected kappa=+oo claim under E[e^-Z]=oo: exact kappa/phi=-0.00457891 while M_R(0)=+oo
-SUMMARY_JSON: {"certified_library": "flint.arb", "claim": "partial result", "negative_controls": 4, "precision_dps": 80, "problem": "PC-4465", "resolves_full_problem": false, "status": "PASS", "theorem1_dmft_gamma_s6": 0.52516, "theorem1_dmft_goe_max_diff": 0.00908, "theorem1_rlg_phi1": 0.45, "theorem1_wishart_phi1e4": 0.43604, "theorem2_certified_e0_margin_lb": "0.0000002919", "theorem2_certified_e0_ub": "0.4999997081", "theorem2_goe_m250_e0": 0.3215, "theorem2_goe_m250_exp1": 0.44125, "theorem2_goe_m250_ones": 0.48475, "theorem3_monasson_rs": {"A_th_mb": ["0.007722220975", "0.007722220976"], "A_th_rlg": ["0.030888883903", "0.030888883904"], "e_turn": ["0.014189083499", "0.014189083500"], "gpp_star": ["-0.086287546327", "-0.086287546326"], "inv_y_turn": ["0.065423693589", "0.065423693590"], "phi_th_mb": ["6.258122065347", "6.258122065348"], "phi_th_rlg": ["3.129061032673", "3.129061032674"], "phi_turn_mb": ["9.862998095186", "9.862998095187"], "phi_turn_rlg": ["4.931499047593", "4.931499047594"], "x_star": ["0.604867542154", "0.604867542155"], "x_turn": ["0.216253015412", "0.216253015413"]}}
+  NC5 PASS (rejected): Rejected c_inf=+oo claim at alpha=5/4 (E[e^-Z]<oo): exact c_inf/phi=0.5000 (finite) while I_curv=+oo
+  NC6 PASS (rejected): Rejected invalid Sheppard limits: delta->0^+ gives 1.3734>=0.5, close-pair rho=1 gives 0.5000>=0.5
+SUMMARY_JSON: {"certified_library": "flint.arb", "claim": "partial result", "negative_controls": 6, "precision_dps": 80, "problem": "PC-4465", "resolves_full_problem": false, "status": "PASS", "theorem1_dmft_gamma_s6": 0.52516, "theorem1_dmft_goe_max_diff": 0.00908, "theorem1_rlg_phi1": 0.45, "theorem1_wishart_phi1e4": 0.43604, "theorem2_certified_e0_margin_lb": "0.0000002919", "theorem2_certified_e0_ub": "0.4999997081", "theorem2_goe_m250_e0": 0.3215, "theorem2_goe_m250_exp1": 0.44125, "theorem2_goe_m250_ones": 0.48475, "theorem3_monasson_rs": {"A_th_mb": ["0.007722220975", "0.007722220976"], "A_th_rlg": ["0.030888883903", "0.030888883904"], "e_turn": ["0.014189083499", "0.014189083500"], "gpp_star": ["-0.086287546327", "-0.086287546326"], "inv_y_turn": ["0.065423693589", "0.065423693590"], "phi_th_mb": ["6.258122065347", "6.258122065348"], "phi_th_rlg": ["3.129061032673", "3.129061032674"], "phi_turn_mb": ["9.862998095186", "9.862998095187"], "phi_turn_rlg": ["4.931499047593", "4.931499047594"], "x_star": ["0.604867542154", "0.604867542155"], "x_turn": ["0.216253015412", "0.216253015413"]}}
